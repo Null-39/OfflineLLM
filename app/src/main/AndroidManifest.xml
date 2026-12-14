@@ -14,7 +14,13 @@
     <!-- android.permission.INTERNET -->
     <!-- android.permission.ACCESS_NETWORK_STATE -->
     <!-- android.permission.ACCESS_WIFI_STATE -->
-
+    
+<queries>
+    <intent>
+        <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+</queries>
+    
     <application
         android:name=".OfflineLLMApplication"
         android:allowBackup="false"
