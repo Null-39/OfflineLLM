@@ -1,0 +1,39 @@
+name: Debug APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch llama.cpp
+        run: |
+          rm -rf llama.cpp
+          git clone --quiet https://github.com/ggerganov/llama.cpp.git llama.cpp
+          git -C llama.cpp checkout --quiet 1579b02545274244eb159d204218d8dfab37baf0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install NDK and Khronos headers
+        run: |
+          ndk=$(grep -oP 'ndkVersionPinned = "\K[^"]+' smollm/build.gradle.kts)
+          newest() { git ls-remote --tags --refs "$1" "$2" | sed 's#.*refs/tags/##' | sort -V | tail -n1; }
+          vulkan=$(newest https://github.com/KhronosGroup/Vulkan-Headers.git 'v1.*')
+          spirv=$(newest https://github.com/KhronosGroup/SPIRV-Headers.git 'vulkan-sdk-*')
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
+          git clone --quiet --depth 1 --branch "$vulkan" https://github.com/KhronosGroup/Vulkan-Headers.git
+          git clone --quiet --depth 1 --branch "$spirv" https://github.com/KhronosGroup/SPIRV-Headers.git
+          cmake -S SPIRV-Headers -B SPIRV-Headers/build -DCMAKE_INSTALL_PREFIX=SPIRV-Headers/install
+          cmake --install SPIRV-Headers/build
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
